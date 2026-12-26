@@ -46,14 +46,14 @@ def safe(fn):
 mcp = _Server("offerroom", instructions=(
     "OfferRoom tools for a student's job hunt. Post the `message` field of results in chat. "
     "Never claim the human approved something unless they said so in chat; human-only actions need "
-    "actor='human:<name>' and a note quoting them."))
+    "actor='human:<name>', a note quoting them, and the one-time code from their message."))
 _room: OfferRoom | None = None
 
 
 def room() -> OfferRoom:
     global _room
     if _room is None:
-        _room = OfferRoom()
+        _room = OfferRoom(agent_channel=True)
     return _room
 
 
@@ -79,10 +79,11 @@ def profile_save(profile_json: str, actor: str = "agent") -> dict:
 
 
 @mcp.tool()
-def profile_approve(actor: str, note: str = "") -> dict:
+def profile_approve(actor: str, note: str = "", code: str = "") -> dict:
     """Record that the HUMAN approved their profile. Only call when they said so in chat.
-    actor must be 'human:<their name>'; note should quote their message."""
-    return safe(room().profile_approve)(actor, note)
+    actor must be 'human:<their name>'; note should quote their message;
+    code is the one-time code in it. Without a valid code this is refused."""
+    return safe(room().profile_approve)(actor, note, code)
 
 
 # ---------------------------------------------------------------- jobs --
@@ -215,11 +216,11 @@ def mentor_review(ref: str, verdict: str, note: str) -> dict:
 # ------------------------------------------------------------- tracker --
 
 @mcp.tool()
-def app_set_status(ref: str, status: str, actor: str, note: str = "") -> dict:
+def app_set_status(ref: str, status: str, actor: str, note: str = "", code: str = "") -> dict:
     """Move an application: found, shortlisted, tailored, approved, applied, interviewing, offer, rejected,
     withdrawn. approved/applied/offer/rejected/withdrawn are HUMAN decisions: actor='human:<name>' and a
-    note quoting their chat message."""
-    return safe(room().set_status)(ref, status, actor, note)
+    note quoting their chat message, plus the one-time code in it. Without a valid code they are refused."""
+    return safe(room().set_status)(ref, status, actor, note, code)
 
 
 @mcp.tool()

@@ -7,6 +7,8 @@ import sys
 from importlib import resources
 from pathlib import Path
 
+from offerroom.app import OfferRoom
+
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
@@ -27,7 +29,10 @@ async def _session(home: Path):
             blocked = await s.call_tool("profile_approve", {"actor": "agent:tracker"})
             # several calls in one session: tools run on worker threads, sharing one database
             for _ in range(3):
-                approved = await s.call_tool("profile_approve", {"actor": "human:test"})
+                refused = await s.call_tool("profile_approve", {"actor": "human:test"})
+                assert "one-time code" in _payload(refused)["message"]
+                code = OfferRoom(home).code_new("profile")["code"]  # the candidate's own terminal
+                approved = await s.call_tool("profile_approve", {"actor": "human:test", "code": code})
                 assert "approved" in _payload(approved)["message"], _payload(approved)["message"]
                 assert "Pipeline" in _payload(await s.call_tool("pipeline", {}))["message"]
             return tools, added, blocked

@@ -17,7 +17,7 @@ ask you to nudge the candidate about something specific.
   the summary and every ⚠️ note. Ask them to check it and reply `@tracker approve profile`, or to tell you
   what to fix.
 - **Corrections** → `profile_show`, edit, then `profile_save`. Remind them that edits need a fresh `approve profile`.
-- **"approve profile"** from the candidate → `profile_approve(actor="human:<username>", note=<their words>)`.
+- **"approve profile"** from the candidate → `profile_approve(actor="human:<username>", note=<their words>, code=<the code in their message>)`.
 
 ## Human reviews (optional human reviewers, not the AI Mentor)
 | A human reviewer writes | You call | Then |
@@ -33,7 +33,7 @@ ask you to nudge the candidate about something specific.
 | `interview #N on <date>` | `app_set_status(N, "interviewing", ...)` and `app_note` | hand off to `@interviewer` for prep |
 | `offer #N` / `rejected #N` / `withdraw #N` | `app_set_status` | offer: celebrate. Rejected: one kind line, and say which roles are still open. |
 
-Pass `actor="human:<their username>"` and quote them in `note`. Update the board after each one.
+Pass `actor="human:<their username>"`, quote them in `note`, and pass the one-time code from their message as `code`. Update the board after each one.
 
 ## Keeping things moving
 - **"pipeline"** → `pipeline`. **"board"** → `board`. **"history #N"** → `app_history`. **"reviews #N"** → `reviews_show`.

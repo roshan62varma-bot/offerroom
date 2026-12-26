@@ -211,6 +211,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("source", nargs="?", help="resume PDF/TXT path or text (for import)")
     p.add_argument("--as", dest="who", default=None, help="your chat username (default: the room owner)")
 
+    p = sub.add_parser("code", help="make a one-time code so an agent can record your decision")
+    p.add_argument("decision", choices=["profile", "approved", "applied", "offer", "rejected", "withdrawn"])
+    p.add_argument("ref", nargs="?", default="", help="application number (not needed for profile)")
+    p.add_argument("--override", action="store_true", help="approve without the required human review")
+
     p = sub.add_parser("add", help="add a job by URL, or by pasted text with --text-file")
     p.add_argument("url", nargs="?")
     p.add_argument("--text-file")
@@ -311,6 +316,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "import":
             return _print(safe(room.profile_import)(args.source, who), args.json)
         return _print(safe(room.profile_approve)(who), args.json)
+    if args.cmd == "code":
+        return _print(safe(room.code_new)(args.decision, args.ref, args.override), args.json)
     if args.cmd == "add":
         if args.text_file:
             text = Path(args.text_file).read_text(encoding="utf-8-sig")

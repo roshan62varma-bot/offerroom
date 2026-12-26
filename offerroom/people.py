@@ -45,6 +45,8 @@ class People:
         if not actor.lower().startswith("human:"):
             raise PeopleError("this is the candidate's decision. Pass actor='human:<their chat username>', "
                               "and only when they wrote it in the room")
+        if not _name(actor):
+            raise PeopleError("the actor has no name. Pass actor='human:<their chat username>'")
         if self.configured and _name(actor) not in self.owners:
             raise PeopleError(f"'{_name(actor)}' isn't the room owner ({', '.join(self.owners)}). Only the "
                               f"candidate can make this decision. Ask them in the room")

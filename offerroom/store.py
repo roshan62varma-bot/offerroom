@@ -3,7 +3,10 @@ and interview sessions."""
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
 import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -43,7 +46,18 @@ create table if not exists answers (
 create table if not exists reviews (
   id integer primary key autoincrement, app_id int, reviewer text, role text, verdict text,
   comment text, at text);
+create table if not exists codes (
+  id integer primary key autoincrement, action text, subject text, salt blob, hash blob, override int,
+  expires_at text, tries int default 0, used int default 0);
 """
+CODE_MINUTES = 10
+CODE_TRIES = 5
+_CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no lookalikes such as O/0 or I/1
+
+
+def _code_hash(code: str, salt: bytes) -> bytes:
+    plain = "".join(ch for ch in code.upper() if ch.isalnum())
+    return hashlib.scrypt(plain.encode(), salt=salt, n=2 ** 14, r=8, p=1)
 
 
 class TrackerError(ValueError):
@@ -167,6 +181,33 @@ class Store:
         rows = self.db.execute("select * from applications where status='applied' and followup_at<=? "
                                "order by followup_at", (at,))
         return [self._app(r) for r in rows]
+
+    # ----------------------------------------------------- one-time codes --
+    def new_code(self, action: str, subject: str, override: bool = False) -> str:
+        """A code for one exact decision. Only its hash is kept, because agents can read workspace files."""
+        code, salt = "".join(secrets.choice(_CODE_LETTERS) for _ in range(8)), secrets.token_bytes(16)
+        expires = (datetime.now() + timedelta(minutes=CODE_MINUTES)).isoformat(timespec="microseconds")
+        self.db.execute("update codes set used=1 where action=?", (action,))  # a new code replaces the old one
+        self.db.execute("insert into codes (action, subject, salt, hash, override, expires_at) values (?,?,?,?,?,?)",
+                        (action, subject, salt, _code_hash(code, salt), int(override), expires))
+        self.db.commit()
+        return f"{code[:4]}-{code[4:]}"
+
+    def use_code(self, action: str, subject: str, code: str) -> dict:
+        row = self.db.execute("select * from codes where action=? and used=0 order by id desc", (action,)).fetchone()
+        if not row or row["expires_at"] < now() or row["tries"] >= CODE_TRIES:
+            raise TrackerError("there is no active code for this decision")
+        if not hmac.compare_digest(row["hash"], _code_hash(code, row["salt"])):
+            self.db.execute("update codes set tries=tries+1 where id=?", (row["id"],))
+            self.db.commit()
+            raise TrackerError("that code is wrong")
+        if row["subject"] != subject:
+            raise TrackerError("what the code was made for has changed since, so it needs a new look")
+        used = self.db.execute("update codes set used=1 where id=? and used=0", (row["id"],)).rowcount
+        self.db.commit()
+        if used != 1:
+            raise TrackerError("that code was already used")
+        return dict(row)
 
     # ------------------------------------------------------------ audit --
     def log(self, app_id: int | None, actor: str, action: str, detail: str) -> None:

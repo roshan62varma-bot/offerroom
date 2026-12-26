@@ -8,8 +8,10 @@ job description instead.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import re
+import socket
 import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass, field
@@ -179,10 +181,35 @@ def from_text(text: str, title: str = "", company: str = "", url: str = "", loca
 TIMEOUT = 20  # seconds; search() lowers it so one slow board can't stall everything
 
 
+def _check_public(url: str) -> None:
+    """Job links come from strangers, so only public web addresses are fetched: no files, no local services."""
+    u = urllib.parse.urlparse(url)
+    if u.scheme not in ("http", "https") or not u.hostname or "@" in u.netloc:
+        raise JobError("only plain http(s) job links are supported")
+    try:
+        found = {a[4][0] for a in socket.getaddrinfo(u.hostname, u.port or 443, type=socket.SOCK_STREAM)}
+    except (OSError, ValueError) as e:
+        raise JobError(f"could not look up {u.hostname}: {e}") from e
+    for a in found:
+        ip = ipaddress.ip_address(a.split("%")[0])
+        if not (getattr(ip, "ipv4_mapped", None) or ip).is_global:
+            raise JobError(f"{u.hostname} is a private or local address, so it isn't fetched")
+
+
+class _PublicRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_public(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_PublicRedirects)
+
+
 def _get(url: str, accept: str = "application/json") -> str:
+    _check_public(url)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": accept})
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with _opener.open(req, timeout=TIMEOUT) as r:
             return r.read().decode(r.headers.get_content_charset() or "utf-8", "replace")
     except Exception as e:  # noqa: BLE001 - surface any network failure the same way
         raise JobError(f"could not fetch {url}: {e}") from e

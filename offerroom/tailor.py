@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 
+from . import claims
 from . import profile as pr
 from . import skills as sk
 from .jobs import Job
@@ -91,6 +92,7 @@ def verify(tailored: dict, profile: dict) -> list[dict]:
     issues: list[dict] = []
     known_skills = set(pr.all_skills(profile))
     profile_text = " ".join(_flatten(profile))
+    profile_lines = set(_flatten(profile))
     profile_numbers = _numbers(profile_text)
     entries = {e["id"]: e for sec in pr.SECTIONS for e in profile[sec]}
 
@@ -103,6 +105,11 @@ def verify(tailored: dict, profile: dict) -> list[dict]:
     for i, s in enumerate(tailored.get("skills") or []):
         if sk.canonical(s) not in known_skills:
             block(f"skills[{i}]", f"'{s}' is not in your profile; add it to the profile first if it's true")
+    def check(path, text, source):
+        if text not in profile_lines:  # the candidate's own words need no backing
+            for problem in claims.unsupported(text, source, known_skills):
+                block(path, problem)
+
     for sec in ("experience", "projects"):
         for i, t in enumerate(tailored.get(sec) or []):
             src = entries.get(t.get("id"))
@@ -114,6 +121,8 @@ def verify(tailored: dict, profile: dict) -> list[dict]:
             src_numbers = _numbers(src_text)
             for j, b in enumerate(t.get("bullets") or []):
                 path = f"{sec}[{i}].bullets[{j}]"
+                check(path, b, src_text)
+                b = claims.clean(b)
                 new_nums = _numbers(b) - src_numbers
                 if new_nums:
                     block(path, f"numbers {sorted(new_nums)} don't appear in this entry; no invented metrics")
@@ -129,6 +138,8 @@ def verify(tailored: dict, profile: dict) -> list[dict]:
                         block(path, f"mentions '{s}', which isn't in your profile")
     for field in ("headline", "summary"):
         text = tailored.get(field) or ""
+        check(field, text, profile_text)
+        text = claims.clean(text)
         for s in sk.extract(text):
             if s not in known_skills:
                 block(field, f"mentions '{s}', which isn't in your profile")
@@ -138,6 +149,9 @@ def verify(tailored: dict, profile: dict) -> list[dict]:
     for i, a in enumerate(tailored.get("achievements") or []):
         if a not in profile["achievements"] and _numbers(a) - profile_numbers:
             block(f"achievements[{i}]", "achievement numbers don't match your profile")
+        check(f"achievements[{i}]", a, " ".join(profile["achievements"]))
+        if a not in profile["achievements"] and not claims.traces_to(a, profile["achievements"]):
+            block(f"achievements[{i}]", "this achievement isn't in your profile; add it there first if it's true")
     return issues
 
 

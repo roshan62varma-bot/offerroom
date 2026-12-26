@@ -143,12 +143,12 @@ Full steps: **[docs/SWITCH_SETUP.md](docs/SWITCH_SETUP.md)**. In short:
 
 | You say | What happens |
 |---|---|
-| `@tracker here's my resume` + PDF | The profile is drafted. You review it, then `@tracker approve profile`. |
+| `@tracker here's my resume` + PDF | The profile is drafted. You review it, then run `offerroom code profile` and paste the line it gives you. |
 | `@scout check this: <link>` | A fit report. 60% or more → Scout hands off to Tailor automatically. |
 | `@scout find backend internships remote` / `morning run` | The top new roles, following the Mentor's guidance. |
 | `@mentor weekly plan` / `@mentor what should I do?` | This week's plan, plus fresh standing guidance for every agent. |
 | `@tailor tailor #4` / "lead with StudySync" | Tailored PDF and DOCX → Interviewer critique → Mentor sign-off → yours to approve. |
-| `@tracker approve #4` → `@tracker applied #4` | The apply link, then a 7-day follow-up reminder and a mock-interview offer. |
+| `@tracker approve #4 code …` → `@tracker applied #4 code …` (each code comes from `offerroom code approved 4` in your terminal) | The apply link, then a 7-day follow-up reminder and a mock-interview offer. |
 | `@interviewer start #4`, then `@interviewer <answer>` | Graded questions with coaching and model answers. Typed or spoken. |
 | *(human reviewer)* `@tracker review #4 approve` / `changes: …` | Recorded against that exact resume version. |
 | `@tracker board` / `weekly digest` / `follow-ups` | The pinned board, your funnel, and ready-to-send follow-up drafts. |
